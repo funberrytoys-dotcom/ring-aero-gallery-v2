@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Aero Gallery v2 — 3D Cover Flow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d0d0f;--bg2:#16161a;--bg3:#1e1e24;--surface:#24242c;
+  --text:#e8e8ed;--text2:#a0a0a8;--accent:#6c5ce7;--accent2:#a29bfe;
+  --glass:rgba(255,255,255,.06);--glass2:rgba(255,255,255,.12);
+  --shadow:rgba(0,0,0,.6);--radius:16px;
+  --transition:all .45s cubic-bezier(.23,1,.32,1);
+}
+[data-theme="light"]{
+  --bg:#f0f0f4;--bg2:#e8e8ed;--bg3:#dfdfe4;--surface:#ffffff;
+  --text:#1a1a2e;--text2:#6b6b80;--accent:#5b4ec4;--accent2:#7c6ff7;
+  --glass:rgba(0,0,0,.04);--glass2:rgba(0,0,0,.08);
+  --shadow:rgba(0,0,0,.12);
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{
+  font-family:'Bebas Neue',cursive;background:var(--bg);color:var(--text);
+  min-height:100vh;overflow:hidden;user-select:none;
+  display:flex;flex-direction:column;
+}
+[data-theme="light"] body{background:var(--bg)}
+
+/* HEADER */
+.header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 28px;position:relative;z-index:100;
+  background:linear-gradient(180deg,var(--bg) 60%,transparent);
+  transition:var(--transition);
+}
+[data-theme="light"] .header{background:linear-gradient(180deg,var(--bg) 60%,transparent)}
+.header h1{
+  font-size:1.6rem;letter-spacing:3px;text-transform:uppercase;
+  background:linear-gradient(135deg,var(--accent2),var(--text));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.header-actions{display:flex;gap:10px;align-items:center}
+
+.btn{
+  font-family:'Bebas Neue',cursive;font-size:.85rem;letter-spacing:1px;
+  padding:8px 18px;border:1px solid var(--glass2);border-radius:8px;
+  background:var(--glass);color:var(--text);cursor:pointer;
+  transition:var(--transition);display:flex;align-items:center;gap:6px;
+}
+.btn:hover{background:var(--glass2);border-color:var(--accent);color:var(--accent2)}
+.btn svg{width:16px;height:16px;fill:currentColor}
+
+.theme-btn{
+  width:38px;height:38px;border-radius:50%;border:1px solid var(--glass2);
+  background:var(--glass);color:var(--text);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:var(--transition);font-size:1.1rem;
+}
+.theme-btn:hover{background:var(--glass2);border-color:var(--accent)}
+
+/* UPLOAD */
+.upload-zone{
+  position:fixed;top:0;left:0;right:0;bottom:0;z-index:200;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.85);backdrop-filter:blur(20px);
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.upload-zone.active{opacity:1;pointer-events:all}
+.upload-box{
+  width:420px;max-width:90vw;padding:48px;border-radius:24px;
+  border:2px dashed var(--accent);background:var(--bg2);
+  text-align:center;transition:var(--transition);cursor:pointer;
+}
+.upload-box:hover,.upload-box.dragover{
+  border-color:var(--accent2);background:rgba(108,92,231,.08);
+  transform:scale(1.02);
+}
+.upload-box h2{font-size:1.5rem;margin-bottom:8px;color:var(--accent2)}
+.upload-box p{font-family:sans-serif;font-size:.85rem;color:var(--text2);line-height:1.5}
+.upload-box .icon{font-size:3rem;margin-bottom:16px;opacity:.6}
+#file-input{display:none}
+.upload-close{
+  position:absolute;top:20px;right:20px;width:40px;height:40px;
+  border-radius:50%;border:1px solid var(--glass2);background:var(--surface);
+  color:var(--text);font-size:1.3rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;transition:var(--transition);
+}
+.upload-close:hover{background:var(--glass2);border-color:var(--accent)}
+
+/* GALLERY VIEWPORT */
+.gallery-wrap{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  perspective:1000px;position:relative;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 40%,var(--bg2) 0%,var(--bg) 70%);
+}
+[data-theme="light"] .gallery-wrap{
+  background:radial-gradient(ellipse at 50% 40%,#fff 0%,var(--bg) 70%);
+}
+
+.gallery-scene{
+  position:relative;width:600px;height:420px;
+  transform-style:preserve-3d;transition:transform .1s linear;
+}
+
+.photo-card{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  transform-style:preserve-3d;transition:transform .5s cubic-bezier(.23,1,.32,1),
+    opacity .4s,filter .4s;border-radius:var(--radius);cursor:grab;
+  will-change:transform,opacity,filter;
+}
+.photo-card:active{cursor:grabbing}
+.photo-card img{
+  width:100%;height:100%;object-fit:cover;border-radius:var(--radius);
+  display:block;backface-visibility:hidden;
+  box-shadow:0 8px 40px var(--shadow);
+  transition:filter .4s,box-shadow .4s;
+}
+.photo-card.active img{box-shadow:0 12px 60px rgba(0,0,0,.5)}
+[data-theme="light"] .photo-card:not(.active) img{
+  box-shadow:0 4px 20px var(--shadow);
+}
+.photo-card.dimmed{filter:brightness(.4) saturate(.6)}
+.photo-card.hidden{opacity:0;pointer-events:none}
+
+/* Card info overlay */
+.card-info{
+  position:absolute;bottom:0;left:0;right:0;padding:24px 20px 20px;
+  background:linear-gradient(transparent,rgba(0,0,0,.7));
+  border-radius:0 0 var(--radius) var(--radius);
+  opacity:0;transform:translateY(10px);
+  transition:opacity .3s,transform .3s;pointer-events:none;
+}
+.photo-card:hover .card-info,.photo-card.active .card-info{
+  opacity:1;transform:translateY(0);pointer-events:all;
+}
+.card-info h3{
+  font-size:1.1rem;letter-spacing:1px;margin-bottom:4px;
+  color:#fff;font-weight:400;
+}
+.card-info span{
+  font-family:sans-serif;font-size:.75rem;color:rgba(255,255,255,.6);
+}
+
+/* ACTION BUTTONS ON CARD */
+.card-actions{
+  position:absolute;top:12px;right:12px;display:flex;gap:6px;
+  opacity:0;transform:translateY(-8px);
+  transition:opacity .3s,transform .3s;pointer-events:none;
+}
+.photo-card:hover .card-actions,.photo-card.active .card-actions{
+  opacity:1;transform:translateY(0);pointer-events:all;
+}
+.card-btn{
+  width:36px;height:36px;border-radius:50%;border:none;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(10px);
+  color:#fff;font-size:.9rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;border:1px solid rgba(255,255,255,.1);
+}
+.card-btn:hover{background:var(--accent);transform:scale(1.15)}
+.card-btn.liked{color:#ff6b6b;background:rgba(255,107,107,.2);border-color:rgba(255,107,107,.3)}
+.card-btn.favorited{color:#ffd93d;background:rgba(255,217,61,.2);border-color:rgba(255,217,61,.3)}
+
+/* NAV ARROWS */
+.nav-arrow{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:50;
+  width:52px;height:52px;border-radius:50%;
+  background:var(--glass2);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.1);color:var(--text);
+  font-size:1.3rem;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .25s;opacity:.5;
+}
+.nav-arrow:hover{opacity:1;background:var(--accent);border-color:var(--accent2);transform:translateY(-50%) scale(1.1)}
+.nav-arrow.left{left:20px}
+.nav-arrow.right{right:20px}
+
+/* COUNTER */
+.counter{
+  position:absolute;bottom:24px;left:50%;transform:translateX(-50%);
+  font-size:.8rem;letter-spacing:2px;color:var(--text2);
+  background:var(--glass);padding:6px 18px;border-radius:20px;
+  backdrop-filter:blur(10px);border:1px solid var(--glass2);
+  z-index:50;
+}
+
+/* EMPTY STATE */
+.empty-state{
+  text-align:center;color:var(--text2);
+  display:flex;flex-direction:column;align-items:center;gap:16px;
+}
+.empty-state .icon{font-size:4rem;opacity:.3}
+.empty-state h2{font-size:1.3rem;color:var(--text)}
+.empty-state p{font-family:sans-serif;font-size:.9rem}
+
+/* LIGHTBOX */
+.lightbox{
+  position:fixed;top:0;left:0;right:0;bottom:0;z-index:300;
+  background:rgba(0,0,0,.92);backdrop-filter:blur(30px);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .35s;cursor:zoom-out;
+}
+.lightbox.active{opacity:1;pointer-events:all}
+.lightbox img{
+  max-width:90vw;max-height:85vh;border-radius:8px;
+  box-shadow:0 20px 80px rgba(0,0,0,.5);
+  transform:scale(.9);transition:transform .35s;
+}
+.lightbox.active img{transform:scale(1)}
+.lightbox-close{
+  position:absolute;top:20px;right:20px;width:44px;height:44px;
+  border-radius:50%;border:1px solid rgba(255,255,255,.2);
+  background:rgba(0,0,0,.5);color:#fff;font-size:1.3rem;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;z-index:310;
+}
+.lightbox-close:hover{background:var(--accent);border-color:var(--accent)}
+.lb-info{
+  position:absolute;bottom:30px;left:50%;transform:translateX(-50%);
+  text-align:center;color:rgba(255,255,255,.7);
+  font-family:sans-serif;font-size:.85rem;
+}
+.lb-info h3{font-family:'Bebas Neue',cursive;font-size:1.2rem;letter-spacing:2px;margin-bottom:4px;color:#fff}
+
+/* SHARE MODAL */
+.share-modal{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.9);
+  background:var(--surface);border-radius:20px;padding:32px;
+  z-index:350;opacity:0;pointer-events:none;transition:all .3s;
+  border:1px solid var(--glass2);min-width:340px;max-width:90vw;
+  box-shadow:0 24px 80px var(--shadow);
+}
+.share-modal.active{opacity:1;pointer-events:all;transform:translate(-50%,-50%) scale(1)}
+.share-overlay{
+  position:fixed;top:0;left:0;right:0;bottom:0;z-index:340;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(6px);
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.share-overlay.active{opacity:1;pointer-events:all}
+.share-modal h3{
+  font-size:1.15rem;margin-bottom:16px;letter-spacing:1px;color:var(--accent2);
+}
+.share-link{
+  display:flex;gap:8px;align-items:center;
+  background:var(--bg);padding:10px 14px;border-radius:10px;margin-bottom:16px;
+}
+.share-link input{
+  flex:1;background:none;border:none;color:var(--accent);font-size:.85rem;
+  font-family:'Bebas Neue',cursive;outline:none;letter-spacing:1px;
+}
+.share-link button{
+  background:var(--accent);color:#fff;border:none;padding:8px 14px;
+  border-radius:8px;cursor:pointer;font-size:.8rem;font-weight:700;
+  transition:all .2s;font-family:inherit;
+}
+.share-link button:hover{background:var(--accent2)}
+.share-buttons{display:flex;gap:10px;flex-wrap:wrap}
+.share-bt{
+  flex:1;padding:10px;border-radius:10px;border:1px solid var(--glass2);
+  background:var(--glass);color:var(--text);cursor:pointer;
+  font-size:.8rem;font-family:'Bebas Neue',cursive;letter-spacing:1px;
+  transition:all .2s;text-align:center;
+}
+.share-bt:hover{border-color:var(--accent);color:var(--accent2);background:var(--glass2)}
+.share-close{
+  margin-top:16px;width:100%;padding:10px;border-radius:10px;
+  border:1px solid var(--glass2);background:transparent;
+  color:var(--text);cursor:pointer;font-family:inherit;font-size:.85rem;
+  transition:all .2s;
+}
+.share-close:hover{background:var(--glass2)}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--surface);color:var(--text);padding:12px 28px;
+  border-radius:12px;font-size:.85rem;letter-spacing:1px;
+  box-shadow:0 8px 30px var(--shadow);border:1px solid var(--glass2);
+  opacity:0;transition:all .35s cubic-bezier(.23,1,.32,1);z-index:500;
+  pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* STATS BAR */
+.stats-bar{
+  position:absolute;top:80px;right:20px;z-index:50;
+  display:flex;flex-direction:column;gap:6px;
+}
+.stat{
+  display:flex;align-items:center;gap:8px;
+  background:var(--glass);backdrop-filter:blur(10px);
+  padding:6px 14px;border-radius:20px;border:1px solid var(--glass2);
+  font-size:.75rem;color:var(--text2);font-family:sans-serif;
+}
+.stat .val{color:var(--accent2);font-weight:700;margin-left:2px}
+
+/* PROGRESS BAR at bottom */
+.progress-bar{
+  position:absolute;bottom:0;left:0;right:0;height:3px;
+  background:var(--glass2);z-index:50;
+}
+.progress-fill{
+  height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));
+  transition:width .5s cubic-bezier(.23,1,.32,1);width:0%;border-radius:0 2px 2px 0;
+}
+
+/* DRAG INDICATOR */
+.drag-hint{
+  position:absolute;bottom:50px;left:50%;transform:translateX(-50%);
+  font-size:.75rem;color:var(--text2);letter-spacing:2px;
+  opacity:.5;animation:pulse 2s infinite;
+  font-family:sans-serif;z-index:40;
+}
+@keyframes pulse{0%,100%{opacity:.3}50%{opacity:.7}}
+
+/* FAVORITES STRIP */
+.fav-strip{
+  position:absolute;top:0;left:0;right:0;z-index:90;
+  background:linear-gradient(180deg,var(--bg) 70%,transparent);
+  padding:12px 20px 30px;display:none;
+}
+.fav-strip.active{display:block}
+.fav-strip h3{
+  font-size:.85rem;letter-spacing:1px;color:var(--accent2);margin-bottom:10px;
+}
+.fav-list{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+.fav-item{
+  width:60px;height:60px;border-radius:10px;overflow:hidden;flex-shrink:0;
+  cursor:pointer;border:2px solid transparent;transition:all .2s;
+  position:relative;
+}
+.fav-item:hover{border-color:var(--accent);transform:scale(1.08)}
+.fav-item img{width:100%;height:100%;object-fit:cover}
+.fav-item .fav-del{
+  position:absolute;top:-6px;right:-6px;width:18px;height:18px;
+  border-radius:50%;background:var(--accent);color:#fff;border:none;
+  font-size:.6rem;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  opacity:0;transition:opacity .2s;
+}
+.fav-item:hover .fav-del{opacity:1}
+
+/* Keyboard hint */
+.kb-hint{
+  font-family:sans-serif;font-size:.65rem;color:var(--text2);opacity:.4;
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+  letter-spacing:.5px;
+}
+
+/* Anim */
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+.fade-up{animation:fadeUp .6s ease-out both}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <h1>Aero Gallery</h1>
+  <div class="header-actions">
+    <button class="btn" id="btn-upload" title="Загрузить фото">
+      <svg viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0012 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 000 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+      Загрузить
+    </button>
+    <button class="btn" id="btn-favs" title="Избранное">
+      <svg viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      <span class="stat"><span id="fav-count" class="val">0</span></span>
+    </button>
+    <button class="theme-btn" id="theme-btn" title="Сменить тему">🌙</button>
+  </div>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="upload-zone" id="upload-zone">
+  <button class="upload-close" id="upload-close">✕</button>
+  <div class="upload-box" id="upload-box">
+    <div class="icon">📷</div>
+    <h2>Загрузите фотографии</h2>
+    <p>Перетащите файлы сюда или нажмите для выбора<br><small>JPG, PNG, WEBP, GIF — до 20 МБ каждый</small></p>
+    <input type="file" id="file-input" multiple accept="image/*">
+  </div>
+</div>
+
+<!-- FAVORITES STRIP -->
+<div class="fav-strip" id="fav-strip">
+  <h3>⭐ Избранное</h3>
+  <div class="fav-list" id="fav-list"></div>
+</div>
+
+<!-- GALLERY -->
+<div class="gallery-wrap" id="gallery-wrap">
+  <div class="gallery-scene" id="gallery-scene"></div>
+  <button class="nav-arrow left" id="arr-left">◀</button>
+  <button class="nav-arrow right" id="arr-right">▶</button>
+  <div class="counter" id="counter"></div>
+  <div class="drag-hint" id="drag-hint">← свайп/стрелки →</div>
+  <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat">Фото <span class="val" id="stat-total">0</span></div>
+    <div class="stat">Лайки <span class="val" id="stat-likes">0</span></div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" id="lb-close">✕</button>
+  <img id="lb-img" src="" alt="">
+  <div class="lb-info">
+    <h3 id="lb-title"></h3>
+    <span id="lb-date"></span>
+  </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="share-overlay" id="share-overlay"></div>
+<div class="share-modal" id="share-modal">
+  <h3>Поделиться</h3>
+  <div class="share-link">
+    <input type="text" id="share-url" readonly>
+    <button id="share-copy">Копировать</button>
+  </div>
+  <div class="share-buttons">
+    <button class="share-bt" id="share-twitter">𝕏 Twitter</button>
+    <button class="share-bt" id="share-tg">Telegram</button>
+    <button class="share-bt" id="share-vk">VK</button>
+  </div>
+  <button class="share-close" id="share-close">Закрыть</button>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+// ─── STATE ───
+const STATE_KEY = "aero-gallery-data";
+const FAVS_KEY  = "aero-gallery-favs";
+const LIKE_KEY  = "aero-gallery-likes";
+
+let photos = [];          // {id, name, dataUrl, liked, uploadedAt}
+let current = 0;          // index of center photo
+let likes   = new Set();  // liked ids
+let favs    = new Set();  // favorited ids
+let angleStep = 45;       // degrees between cards
+let spacing   = 180;      // px offset on Z + translateX
+let touchStartX = 0, touchStartY = 0;
+let dragOffset = 0, velocity = 0, lastX = 0, lastTime = 0;
+let isDragging = false, animFrame = null;
+let dark = true;
+
+// ─── STORAGE ───
+function save(){
+  try{
+    localStorage.setItem(STATE_KEY, JSON.stringify({photos, current}));
+    localStorage.setItem(LIKE_KEY, JSON.stringify([...likes]));
+    localStorage.setItem(FAVS_KEY, JSON.stringify([...favs]));
+  }catch(e){}
+}
+function load(){
+  try{
+    const d = localStorage.getItem(STATE_KEY);
+    if(d){const p=JSON.parse(d); photos=p.photos||[]; current=p.current||0;}
+    const lk = localStorage.getItem(LIKE_KEY); if(lk) likes=new Set(JSON.parse(lk));
+    const fk = localStorage.getItem(FAVS_KEY); if(fk) favs=new Set(JSON.parse(fk));
+  }catch(e){}
+}
+
+// ─── DOM ELEMS ───
+const $scene      = document.getElementById("gallery-scene");
+const $wrap       = document.getElementById("gallery-wrap");
+const $counter    = document.getElementById("counter");
+const $progress   = document.getElementById("progress-fill");
+const $statTotal  = document.getElementById("stat-total");
+const $statLikes  = document.getElementById("stat-likes");
+const $favCount   = document.getElementById("fav-count");
+const $uploadZone = document.getElementById("upload-zone");
+const $lightbox   = document.getElementById("lightbox");
+const $lbImg      = document.getElementById("lb-img");
+const $lbTitle    = document.getElementById("lb-title");
+const $lbDate     = document.getElementById("lb-date");
+const $shareModal = document.getElementById("share-modal");
+const $shareOverlay = document.getElementById("share-overlay");
+const $shareUrl   = document.getElementById("share-url");
+const $toast      = document.getElementById("toast");
+const $dragHint   = document.getElementById("drag-hint");
+const $body       = document.body;
+const $favStrip   = document.getElementById("fav-strip");
+const $favList    = document.getElementById("fav-list");
+const $themeBtn   = document.getElementById("theme-btn");
+
+// ─── THEME ───
+function applyTheme(){
+  document.documentElement.setAttribute("data-theme", dark?"dark":"light");
+  $themeBtn.textContent = dark ? "🌙" : "☀️";
+}
+$themeBtn.addEventListener("click", ()=>{ dark=!dark; applyTheme(); });
+// default dark
+applyTheme();
+
+// ─── TOAST ───
+let toastTimer;
+function toast(msg, dur=2200){
+  $toast.textContent=msg; $toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>$toast.classList.remove("show"), dur);
+}
+
+// ─── FILE UPLOAD ───
+function handleFiles(fileList){
+  const validExts=["image/jpeg","image/png","image/webp","image/gif","image/bmp"];
+  for(const f of fileList){
+    if(!validExts.includes(f.type)) continue;
+    const r=new FileReader();
+    r.onload=e=>{
+      photos.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : Date.now()+""+Math.random(),
+        name: f.name.replace(/\.[^.]+$/,"") || "Фото",
+        dataUrl: e.target.result,
+        liked: false,
+        uploadedAt: new Date().toISOString()
+      });
+    };
+    r.readAsDataURL(f);
+  }
+  // small delay so readers finish
+  setTimeout(()=>{ photos=photos; render(); save(); toast("Загружено "+fileList.length+" фото"); },300);
+}
+
+document.getElementById("btn-upload").addEventListener("click",()=>$uploadZone.classList.add("active"));
+document.getElementById("upload-close").addEventListener("click",()=>$uploadZone.classList.remove("active"));
+$uploadZone.addEventListener("click",e=>{ if(e.target===$uploadZone) $uploadZone.classList.remove("active"); });
+
+const $uploadBox=document.getElementById("upload-box");
+$uploadBox.addEventListener("click",()=>document.getElementById("file-input").click());
+$uploadBox.addEventListener("dragover",e=>{e.preventDefault();$uploadBox.classList.add("dragover")});
+$uploadBox.addEventListener("dragleave",()=>$uploadBox.classList.remove("dragover"));
+$uploadBox.addEventListener("drop",e=>{
+  e.preventDefault(); $uploadBox.classList.remove("dragover");
+  handleFiles(e.dataTransfer.files);
+  $uploadZone.classList.remove("active");
+});
+document.getElementById("file-input").addEventListener("change",e=>{
+  handleFiles(e.target.files);
+  $uploadZone.classList.remove("active");
+  e.target.value="";
+});
+
+// ─── FAVOURITES STRIP ───
+function renderFavs(){
+  $favList.innerHTML="";
+  let cnt=0;
+  favs.forEach(fid=>{
+    const p=photos.find(x=>x.id===fid);
+    if(p){
+      cnt++;
+      const d=document.createElement("div"); d.className="fav-item";
+      d.innerHTML=`<img src="${p.dataUrl}" alt="" loading="lazy"><button class="fav-del" data-id="${p.id}">✕</button>`;
+      d.addEventListener("click",()=>{ jumpTo(photos.indexOf(p)); });
+      d.querySelector(".fav-del").addEventListener("click",e=>{
+        e.stopPropagation(); favs.delete(p.id); save(); renderFavs(); render();
+      });
+      $favList.appendChild(d);
+    }
+  });
+  $favCount.textContent=cnt;
+  $favStrip.classList.toggle("active",cnt>0);
+}
+
+// ─── RENDER 3D CAROUSEL ───
+function render(){
+  $scene.innerHTML="";
+  const n=photos.length;
+  if(n===0){
+    $scene.innerHTML=`<div class="empty-state"><div class="icon">🖼️</div><h2>Пустая галерея</h2><p style="font-family:sans-serif;font-size:.9rem;color:var(--text2)">Нажмите «Загрузить»<br>или перетащите фото сюда</p></div>`;
+    $counter.textContent=""; $progress.style.width="0%"; $statTotal.textContent=0; $statLikes.textContent=0;
+    renderFavs(); return;
+  }
+
+  // clamp current
+  if(current<0) current=0; if(current>=n) current=n-1;
+
+  for(let i=0;i<n;i++){
+    const card=document.createElement("div");
+    card.className="photo-card"+(i===current?" active":"");
+    const rotOffset=i-current;
+    const absOff=Math.abs(rotOffset);
+    const angle=rotOffset*angleStep;
+    const zOff=-absOff*spacing;
+    const xOff=rotOffset*(spacing*0.6);
+    const scale=Math.max(1-absOff*0.12,0.45);
+    const opacity=absOff>=4?0:1;
+    const blur=absOff*1.5;
+
+    card.style.transform=`perspective(1000px) translateX(${xOff}px) translateZ(${zOff}px) rotateY(${angle}deg) scale(${scale})`;
+    card.style.opacity=opacity;
+    card.style.zIndex=n-absOff;
+    if(absOff>0) card.style.filter=`blur(${blur}px)`;
+    if(absOff>=3) card.classList.add("dimmed");
+
+    card.innerHTML=`
+      <img src="${photos[i].dataUrl}" alt="" draggable="false" loading="${absOff<=1?'eager':'lazy'}">
+      <div class="card-info">
+        <h3>${photos[i].name}</h3>
+        <span>${formatDate(photos[i].uploadedAt)}</span>
+      </div>
+      <div class="card-actions">
+        <button class="card-btn ${likes.has(photos[i].id)?'liked':''}" data-action="like" data-idx="${i}" title="Лайк">♡</button>
+        <button class="card-btn ${favs.has(photos[i].id)?'favorited':''}" data-action="fav" data-idx="${i}" title="В избранное">★</button>
+        <button class="card-btn" data-action="share" data-idx="${i}" title="Поделиться">↗</button>
+      </div>`;
+
+    // Click -> open lightbox
+    card.addEventListener("click",e=>{
+      if(e.target.closest(".card-btn")) return;
+      openLightbox(i);
+    });
+
+    // Action buttons
+    card.querySelector("[data-action='like']").addEventListener("click",e=>{
+      e.stopPropagation(); toggleLike(i); render();
+    });
+    card.querySelector("[data-action='fav']").addEventListener("click",e=>{
+      e.stopPropagation(); toggleFav(i); render(); renderFavs();
+    });
+    card.querySelector("[data-action='share']").addEventListener("click",e=>{
+      e.stopPropagation(); openShare(i);
+    });
+
+    // Touch/mouse dragging on card
+    card.addEventListener("pointerdown",onPointerDown);
+
+    $scene.appendChild(card);
+  }
+
+  updateHUD();
+}
+
+function updateHUD(){
+  const n=photos.length;
+  $counter.textContent=n>0?(current+1)+"/"+n:"";
+  $progress.style.width=n>0?((current+1)/n*100)+"%":"0%";
+  $statTotal.textContent=n;
+  let likeCnt=0; favs.forEach(fid=>{if(photos.find(x=>x.id===fid)) likeCnt++;});
+  // count likes
+  let totalLikes=0; likes.forEach(()=>totalLikes++);
+  $statLikes.textContent=totalLikes;
+}
+
+// ─── NAVIGATION ───
+function navigate(dir){
+  const n=photos.length; if(n===0) return;
+  current+=dir;
+  if(current<0) current=0;
+  if(current>=n) current=n-1;
+  render();
+  checkHint();
+}
+
+document.getElementById("arr-left").addEventListener("click",()=>navigate(-1));
+document.getElementById("arr-right").addEventListener("click",()=>navigate(1));
+
+// ─── KEYBOARD ───
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA") return;
+  if(e.key==="ArrowLeft") navigate(-1);
+  else if(e.key==="ArrowRight") navigate(1);
+  else if(e.key==="Home"){current=0;render();}
+  else if(e.key==="End"){current=photos.length-1;render();}
+  else if(e.key==="l"||e.key==="L") toggleLike(current);
+  else if(e.key==="f"||e.key==="F") toggleFav(current);
+  else if(e.key==="Enter"&&photos.length>0) openLightbox(current);
+});
+
+// ─── SWIPE / INERTIA ───
+function onPointerDown(e){
+  if(e.target.closest(".card-btn")) return;
+  isDragging=true; dragOffset=0; velocity=0;
+  touchStartX=e.clientX; touchStartY=e.clientY; lastX=e.clientX; lastTime=performance.now();
+  e.target.setPointerCapture(e.pointerId);
+
+  const card=e.currentTarget;
+  card.addEventListener("pointermove",onPointerMove);
+  card.addEventListener("pointerup",onPointerUp);
+
+  function onPointerMove(ev){
+    const dx=ev.clientX-lastX;
+    lastX=ev.clientX;
+    dragOffset+=dx;
+    // visual shift during drag
+    const sc=$scene;
+    sc.style.transition="none";
+    sc.style.transform=`translateX(${dragOffset}px)`;
+  }
+
+  function onPointerUp(ev){
+    isDragging=false;
+    const dt=performance.now()-lastTime||1;
+    velocity=dragOffset/Math.max(dt,1)*16; // px per frame approx
+
+    card.removeEventListener("pointermove",onPointerMove);
+    card.removeEventListener("pointerup",onPointerUp);
+    card.releasePointerCapture(ev.pointerId);
+
+    // Determine swipe threshold
+    if(Math.abs(dragOffset)>60||Math.abs(velocity)>300){
+      if(dragOffset>0||velocity>300) navigate(-1); // swipe right -> prev
+      else navigate(1); // swipe left -> next
+    }
+
+    dragOffset=0;
+    $scene.style.transition="transform .4s cubic-bezier(.23,1,.32,1)";
+    $scene.style.transform="translateX(0)";
+
+    // Inertia animation
+    if(Math.abs(velocity)>200){
+      const steps=15; let v=velocity;
+      function inertiaStep(){
+        v*=0.88; // friction
+        if(Math.abs(v)<5) return;
+        if(v>0) navigate(-1); else navigate(1);
+        v=0; // one step per gesture
+      }
+      inertiaStep();
+    }
+    velocity=0;
+  }
+}
+
+// ─── LIKES ───
+function toggleLike(i){
+  if(likes.has(photos[i].id)) likes.delete(photos[i].id);
+  else likes.add(photos[i].id);
+  save(); render();
+  const p=photos[i];
+  toast(likes.has(p.id)?"Лайк ✓":"Лайк убран ✓");
+}
+
+// ─── FAVOURITES ───
+function toggleFav(i){
+  if(favs.has(photos[i].id)) favs.delete(photos[i].id);
+  else favs.add(photos[i].id);
+  save(); render();
+  const p=photos[i];
+  toast(favs.has(p.id)?"⭐ Добавлено в избранное":"Убрано из избранного");
+}
+
+// ─── SHARING ───
+function openShare(i){
+  const p=photos[i];
+  const url=new URL(window.location.href);
+  url.hash="photo="+encodeURIComponent(p.id);
+  $shareUrl.value=url.toString();
+  $shareModal.classList.add("active");
+  $shareOverlay.classList.add("active");
+}
+function closeShare(){$shareModal.classList.remove("active");$shareOverlay.classList.remove("active");}
+document.getElementById("share-close").addEventListener("click",closeShare);
+$shareOverlay.addEventListener("click",closeShare);
+document.getElementById("share-copy").addEventListener("click",()=>{
+  $shareUrl.select(); document.execCommand("copy");
+  toast("Ссылка скопирована ✓");
+});
+document.getElementById("share-twitter").addEventListener("click",()=>{
+  const text=encodeURIComponent("Смотрите фото: "+photos[current].name);
+  window.open(`https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent($shareUrl.value)}`,"_blank");
+});
+document.getElementById("share-tg").addEventListener("click",()=>{
+  window.open(`https://t.me/share/url?url=${encodeURIComponent($shareUrl.value)}&text=${encodeURIComponent(photos[current].name)}`,"_blank");
+});
+document.getElementById("share-vk").addEventListener("click",()=>{
+  window.open(`https://vk.com/share.php?url=${encodeURIComponent($shareUrl.value)}&title=${encodeURIComponent(photos[current].name)}`,"_blank");
+});
+
+// ─── LIGHTBOX ───
+function openLightbox(i){
+  current=i; render();
+  $lbImg.src=photos[i].dataUrl;
+  $lbTitle.textContent=photos[i].name;
+  $lbDate.textContent=formatDate(photos[i].uploadedAt)+(likes.has(photos[i].id)?"  ❤️":"")+(favs.has(photos[i].id)?"  ⭐":"");
+  $lightbox.classList.add("active");
+}
+document.getElementById("lb-close").addEventListener("click",()=>$lightbox.classList.remove("active"));
+$lightbox.addEventListener("click",e=>{if(e.target===$lightbox)$lightbox.classList.remove("active")});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$lightbox.classList.remove("active");});
+
+// ─── HELPERS ───
+function formatDate(iso){
+  if(!iso) return"";
+  const d=new Date(iso);
+  return d.toLocaleDateString("ru-RU",{day:"numeric",month:"short",year:"numeric"})+" "+d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+}
+
+function jumpTo(idx){
+  current=idx; render(); checkHint();
+}
+
+let hintShown=true;
+function checkHint(){
+  if(photos.length>3){ if(hintShown){hintShown=false;$dragHint.style.display="none";} }
+  else {$dragHint.style.display="block";hintShown=true;}
+}
+
+// ─── DROP ON BODY ───
+$body.addEventListener("dragover",e=>e.preventDefault());
+$body.addEventListener("drop",e=>{e.preventDefault();handleFiles(e.dataFiles||e.dataTransfer.files);$uploadZone.classList.remove("active");});
+
+// ─── INIT ───
+load();
+
+// Check hash
+if(location.hash.startsWith("#photo=")){
+  const id=decodeURIComponent(location.hash.slice(7));
+  load();
+  const idx=photos.findIndex(p=>p.id===id);
+  if(idx>=0) current=idx;
+  history.replaceState(null,"",location.pathname);
+}
+
+render();
+renderFavs();
+checkHint();
+
+// Show hint if > 3 photos
+if(photos.length<=2 && photos.length>0) $dragHint.style.display="block";
+})();
+</script>
+</body>
+</html>
